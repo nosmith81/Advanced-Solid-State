@@ -1,0 +1,485 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{physics}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,decorations.pathreplacing,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{doi}
+\usepackage{graphicx}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!70!black},
+  commentstyle=\color{green!40!black},
+  stringstyle=\color{red!60!black},
+  frame=single,
+  breaklines=true,
+  columns=fullflexible
+}
+
+\title{P-wave chiral supercondutor in a Square-Lattice Ribbon}
+\author{Kehinde, Nathan }
+\date{}
+
+\begin{document}
+\maketitle
+
+%=====================================================================
+\section{Problem statement}
+%=====================================================================
+
+A finite-width, infinitely long ribbon is obtained by cutting a two-dimensional
+crystal lattice along the $x$-direction. The electronic properties of the ribbon
+are described by a tight-binding model with one orbital per lattice site. The
+model is characterized by a set of hopping parameters (see below), and we assume
+that the overlap matrix is approximately equal to the identity matrix, $S_{ij}\simeq\delta_{ij}$.
+\\[10pt]
+We Identify a (minimal) cell such that the whole ribbon is re-created by translating it along lattice vectors along lattice vectors in the x-direction. In addition, we use the BDG formalism to artificially double the size of the matrix to include the relevant superconducting pairing terms. The result is a tight-binding matrix Hamiltonian as a function of $k_x$ with dimension $2N \times 2N$ where $N$ is the transverse length of the ribbon.
+\\[10pt]
+We consider the scenario of constant chemical potential and a varying chemical potential inside the ribbon to emphasize the appearance of edge states on phase boundaries. We show the zero energy transverse profile at $k=0$ for various chemical potentials, as well as the band structure colored by location of the chiral mode. 
+\\[10pt]
+Finally, we compute the ribbon's spectra near the $\mu=0$ phase transition and compute the Chern Number using periodic boundary conditions in 2D. We show that while the superconducting order parameter $\Delta$ remains constant through the transition while the Chern number successfully captures the topological phase.
+
+
+\section*{Introduction}
+
+The typical paradigm for understanding a quantum phase transition is the "Landau Phase Transition" which involves a system with a well defined symmetry group. As a free parameter -such as the temperature- is varied, the symmetry is reduced to a subgroup of the initial symmetry, ie. the symmetry is "broken". This symmetry breaking is captured by an "order parameter" which is a number that takes values of zero in the unbroken phase and finite values in the broken phase. A simple example of this idea is the 1D Ising model with the average spin $\langle S \rangle$ as the order parameter. The "unbroken" phase is the finite temperature paramagnetic regime, with a $\mathbf{Z}_2$ symmetry and $\langle S \rangle=0$. At zero temperature, the system spontaneously picks one of two possible ferromagnetic orientations: The "up" orientation with $\langle S \rangle=1$ or "down" with $\langle S \rangle=-1$. The symmetry is "broken" in this regime because $\langle H \rangle \to -\langle H \rangle$ under a spin flip, whereas $\langle H \rangle \to \langle H \rangle$ in the paramagnetic regime.
+\\[10pt]
+Now let us compare the Landau Phase with the Topological phase. In this context, a good working definition of a topological phase is a system which exhibits zero energy (gapless) edge states at its boundaries that are robust to small changes in the Hamiltonian. These edge states exist precisely because the gap must close and reopen at the phase transition, which is exactly where the zero energy states appear. In fact, it is this gap-closing feature of these phases which makes them topological. Consider a Hamiltonian parameterized by a variable $\alpha$. If we consider two systems $H(\alpha)$ and $H(\alpha^\prime)$, we can say that they are in the same topological phase if I can smoothly transform $H(\alpha)$ into $H(\alpha^\prime)$ by smoothly taking $\alpha \to \alpha^\prime$ without closing and reopening the gap. We consider this closing of the gap to be like turning a sphere into a torus by punching a hole. It is like "tearing" the band structure into a new one. Finally, we consider all of this "phase-like" behavior because all phases have properties which are generally robust to small changes to the system, such as the average spin of the 1D Ising Model in the Landau Phase. 
+\\[10pt]
+Yet, these topological phases cannot be captured by a landau order parameter while still exhibiting "phase-like" behavior. Therefore, we require alternative theoretical frameworks to capture the new phase information in these systems. The example we will consider in this project is the $p_x + ip_y$ topological superconductor. This system is a square lattice of spinless electrons, and possess a Landau order parameter describing a normal superconducting phase transition, $\Delta$, which corresponds to the energy required to break a cooper pair. We will show that while $\Delta$ is constant across topological phase transition, the 2D Chern Number successfully changes values and captures the information we need. We will also show that this system possess chiral gapless states at the phase boundary with constant velocity $v_m \propto \pm\Delta$
+
+
+
+
+
+
+\section{Model}
+
+We define our model using the second quantization formalism. 
+We begin with the standard real space hamiltonian for this model in two dimensions\cite{BernevigHughes2013},
+
+\begin{equation}
+\begin{aligned}
+H = \sum_{m,n} \Big[
+  &-t\left(c^\dagger_{m+1,n}c_{m,n} + c^\dagger_{m,n+1}c_{m,n} + \text{h.c.}\right)
+   - (\mu - 4t)\, c^\dagger_{m,n}c_{m,n} \\
+  &+ \left(\Delta\, c^\dagger_{m+1,n}c^\dagger_{m,n} + \Delta^* c_{m,n}c_{m+1,n}\right)
+   + \left(i\Delta\, c^\dagger_{m,n+1}c^\dagger_{m,n} - i\Delta^* c_{m,n}c_{m,n+1}\right)
+\Big].
+\end{aligned}
+\label{eq:real-lattice}
+\end{equation}
+
+Where we define the lattice constant $a=1$ and nearest neighboor hopping $t=1$ for simplicity. A diagram of the lattice hamiltonian
+is shown in Fig. \ref{fig:real-lattice-diagram}. To obtain the infinite ribbon system, we fourier transform in the m-direction. 
+Because the lattice has a single-atom basis and the ribbon edges are parallel
+to $\bm a_1$, the smallest cell that reproduces the ribbon under translations
+$\bm R_m = m a\,\hat{\bm x}$ ($m\in\mathbb Z$) is one vertical column of $N$
+atoms:
+\begin{equation}
+  \bm r_j = (0,\,(j-1)a), \qquad j = 1,\dots,N,
+  \qquad\Longrightarrow\qquad M = N .
+\end{equation}
+The ribbon period along $x$ is $a$, so the one-dimensional Brillouin zone is
+$k\in(-\pi/a,\,\pi/a]$.
+\\[10pt]
+We also must properly include the superconducting pairing terms of the form $c^\dagger c^\dagger$. 
+To do this, we use the BDG formalism, which doubles the dimenstion of the sub-block $(\text{dim} \ H(k) = 2N \times 2N)$ at each k-eigenvalue. 
+
+See Sec. \ref{subsec:ribbon-derivation} 
+for further details. 
+
+
+
+
+
+
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{Figures/lattice-model.pdf}
+    \caption{A diagrammatic form of the real-space Hamiltonian, Eq.~\eqref{eq:real-lattice}. The spinless electrons are denoted as 
+    yellow circles, while the atomic sites are the gray circles. The green arrow by the normal hopping ($t$-term) indicates that the 
+    electron hopping in the m-direction lowers the energy by $t$. This is the same for hopping in the n-direction. 
+    The $\Delta$-term indicates that a cooper pair is broken to create two spinless electrons at neigboring sites, costing energy $\Delta$ 
+    which is the width of the superconudcting gap. The bottom right indicates that the energy cost of the electron "sitting still" is 
+    $-\mu + 4t$. We shift the onsite energy by $4t$ to align the zero energy point with the bottom of the band. }
+    \label{fig:real-lattice-diagram}
+\end{figure}
+
+
+
+
+The ribbon contains $N$ rows of atoms, located at $y_j = (j-1)\,a$,
+$j = 1,\dots,N$, and is infinite along $x$.
+
+
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.25,
+  atom/.style={circle,fill=black,inner sep=1.6pt},
+  nn/.style={thick,blue!70!black},
+  nnn/.style={thick,red!70!black,dashed}]
+  % lattice
+  \foreach \x in {-2,...,2}{
+    \foreach \y in {0,...,3}{
+      \node[atom] (a\x\y) at (\x,\y) {};
+    }
+  }
+  % faint bonds everywhere
+  \foreach \x in {-2,...,2}{\draw[gray!40] (\x,0)--(\x,3);}
+  \foreach \y in {0,...,3}{\draw[gray!40] (-2.6,\y)--(2.6,\y);}
+  % unit cell
+  \draw[rounded corners,thick,orange!80!black,fill=orange!15,fill opacity=0.5]
+       (-0.3,-0.3) rectangle (0.3,3.3);
+  \foreach \y in {0,...,3}{\node[atom] at (0,\y) {};}
+  % hopping examples from site (0,1)
+  \draw[nn] (0,1)--(1,1);
+  \draw[nn] (0,1)--(-1,1);
+  \draw[nn] (0,1)--(0,2);
+  \draw[nn] (0,1)--(0,0);
+
+  % labels
+  \foreach \y/\j in {0/1,1/2,2/3,3/N}{
+    \node[left,font=\small] at (-2.7,\y) {$j=\j$};
+  }
+  \node[font=\small,orange!80!black] at (0,3.6) {cell $m=0$};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}]
+       (0,-0.55)--(1,-0.55) node[midway,below=4pt,font=\small] {$a$};
+  \node[font=\small] at (3.3,2.6) {\textcolor{blue!70!black}{\rule[2pt]{14pt}{1pt}} n.n.\ $-t$};
+
+  \draw[-{Stealth}] (-2.6,-1.1)--(2.6,-1.1) node[right] {$x$};
+\end{tikzpicture}
+\caption{Ribbon with $N=4$ rows. The shaded column is the minimal cell
+($M=N$ sites). Hoppings from site $j=2$ of cell $m=0$ are shown.}
+\label{fig:ribbon}
+\end{figure}
+
+
+
+\section{Real-Space Hamiltonian}
+\begin{equation}
+\begin{aligned}
+H = \sum_{m,n} \Big[
+  &-t\left(c^\dagger_{m+1,n}c_{m,n} + c^\dagger_{m,n+1}c_{m,n} + \text{h.c.}\right)
+   - (\mu - 4t)\, c^\dagger_{m,n}c_{m,n} \\
+  &+ \left(\Delta\, c^\dagger_{m+1,n}c^\dagger_{m,n} + \Delta^* c_{m,n}c_{m+1,n}\right)
+   + \left(i\Delta\, c^\dagger_{m,n+1}c^\dagger_{m,n} - i\Delta^* c_{m,n}c_{m,n+1}\right)
+\Big].
+\end{aligned}
+\end{equation}
+The pairing along $m$ carries amplitude $\Delta$ and along $n$ carries $i\Delta$,
+which gives the $p_x + i p_y$ symmetry.
+
+
+\subsection{Fourier Transform Along $m$}
+\begin{equation}
+c^\dagger_{m,n} = \frac{1}{\sqrt{N_m}}\sum_k e^{-ikm}\, c^\dagger_{k,n},
+\qquad
+c_{m,n} = \frac{1}{\sqrt{N_m}}\sum_k e^{ikm}\, c_{k,n}.
+\end{equation}
+All lattice sums reduce through
+$\sum_m e^{im(q-k)} = N_m\,\delta_{q,k}$ (hopping) or
+$\sum_m e^{-im(k+q)} = N_m\,\delta_{q,-k}$ (pairing).
+
+
+\subsection{Hopping terms}
+\begin{align}
+\text{Along } m:&\quad
+\sum_m c^\dagger_{m+1,n}c_{m,n} = \sum_k e^{-ik}\, c^\dagger_{k,n}c_{k,n},
+\qquad \text{h.c.} = \sum_k e^{ik}\, c^\dagger_{k,n}c_{k,n}, \\
+\text{Along } n:&\quad
+\sum_m c^\dagger_{m,n+1}c_{m,n} = \sum_k c^\dagger_{k,n+1}c_{k,n},
+\qquad \text{h.c.} = \sum_k c^\dagger_{k,n}c_{k,n+1}.
+\end{align}
+Hopping along $m$ becomes the on-site dispersion $-2t\cos k$ with a chemical potential $\mu$ shift; The hopping along $n$
+stays as nearest-neighbour coupling between layers at the same $k$. Now we can build the k-space hamiltonian for our problem, we emphasize again that the system is perodic along m and the k-space hamiltonian is valid along this direction.
+
+\section{Momentum-Space Hamiltonian}
+Grouped by sector, $H = H_\mu + H_t + H_{\Delta,m} + H_{\Delta,n}$, with
+\begin{align}
+H_\mu &= \sum_{n,k} -(\mu - 4t)\, c^\dagger_{k,n}c_{k,n}, \\
+H_t &= \sum_{n,k} -t\left[\left(e^{-ik}+e^{ik}\right) c^\dagger_{k,n}c_{k,n}
+       + c^\dagger_{k,n+1}c_{k,n} + c^\dagger_{k,n}c_{k,n+1}\right], \\
+H_{\Delta,m} &= \sum_{n,k}\left(\Delta\, e^{-ik}\, c^\dagger_{k,n}c^\dagger_{-k,n}
+       + \Delta^* e^{ik}\, c_{-k,n}c_{k,n}\right), \\
+H_{\Delta,n} &= \sum_{n,k}\left(i\Delta\, c^\dagger_{k,n+1}c^\dagger_{-k,n}
+       - i\Delta^* c_{-k,n}c_{k,n+1}\right).
+\end{align}
+
+\subsection{Antisymmetrizing the $m$-direction pairing}
+By splitting the sum over $k \in \text{BZ}$ into two halves. In the second half,
+relabel $k \to -k$ and anticommute the two creation operators:
+\begin{equation}
+\frac{1}{2}\sum_k \Delta\, e^{-ik}\, c^\dagger_{k,n}c^\dagger_{-k,n}
+\;\xrightarrow{\;k\to -k,\ \text{anticommute}\;}\;
+-\frac{1}{2}\sum_k \Delta\, e^{ik}\, c^\dagger_{k,n}c^\dagger_{-k,n}.
+\end{equation}
+Adding the two halves keeps only the odd part of $e^{-ik}$:
+\begin{equation}
+\Delta\sum_k e^{-ik}\, c^\dagger_{k,n}c^\dagger_{-k,n}
+= \frac{\Delta}{2}\sum_k \left(e^{-ik}-e^{ik}\right) c^\dagger_{k,n}c^\dagger_{-k,n}
+= -i\Delta\sum_k \sin k\; c^\dagger_{k,n}c^\dagger_{-k,n}.
+\end{equation}
+This is the expected odd-parity ($p$-wave) form factor. What we have shown up to this point is that the Fourier transform along the periodic direction $m$ turns $m$-hopping
+        into $-2t\cos k$ and $m$-pairing into $-i\Delta\sin k$ (odd in $k$,
+        after antisymmetrization) 
+and the simplified Hamiltonian takes the following form
+
+\begin{equation}
+\begin{aligned}
+H = &\sum_{n,k}\left[-(\mu-4t) - 2t\cos k\right] c^\dagger_{k,n}c_{k,n}
+   \;-\; t\sum_{n,k}\left(c^\dagger_{k,n+1}c_{k,n} + c^\dagger_{k,n}c_{k,n+1}\right) \\
+  &+ \sum_{n,k}\left(-i\Delta\sin k\; c^\dagger_{k,n}c^\dagger_{-k,n}
+     + i\Delta^*\sin k\; c_{-k,n}c_{k,n}\right) \\
+  &+ \sum_{n,k}\left(i\Delta\, c^\dagger_{k,n+1}c^\dagger_{-k,n}
+     - i\Delta^* c_{-k,n}c_{k,n+1}\right).
+\end{aligned}
+\end{equation} 
+
+\section{BdG / Nambu Block Representation}
+Define two-component Nambu spinors at each transverse site $n$:
+\begin{equation}
+\hat\Psi^\dagger_n = \begin{pmatrix} c^\dagger_{k,n} & c_{-k,n} \end{pmatrix},
+\qquad
+\hat\Psi_n = \begin{pmatrix} c_{k,n} \\ c^\dagger_{-k,n} \end{pmatrix}.
+\end{equation}
+Up to the constant $\tfrac12\sum_{n,k}\varepsilon_k$, the Hamiltonian takes
+block-tridiagonal BdG form:
+\begin{equation}
+H = \frac{1}{2}\sum_{n,k}\left(
+\hat\Psi^\dagger_n H_n \hat\Psi_n
++ \hat\Psi^\dagger_{n+1} T\, \hat\Psi_n
++ \hat\Psi^\dagger_n T^\dagger \hat\Psi_{n+1}\right),
+\end{equation}
+with
+\begin{equation}
+\varepsilon_k = -(\mu - 4t) - 2t\cos k,
+\qquad
+\Delta_k = -2i\Delta\sin k.
+\end{equation}
+The on-site block (coupling $\hat\Psi^\dagger_n$ to $\hat\Psi_n$) and the
+nearest-neighbour inter-layer hopping/pairing block (coupling
+$\hat\Psi^\dagger_{n+1}$ to $\hat\Psi_n$) are
+\begin{equation}
+H_n = \begin{pmatrix} \varepsilon_k & \Delta_k \\ \Delta_k^* & -\varepsilon_k \end{pmatrix},
+\qquad
+T = \begin{pmatrix} -t & i\Delta \\ i\Delta^* & t \end{pmatrix}.
+\end{equation}
+\subsection*{Full ribbon matrix}
+For a ribbon of width $N_n$ with open boundaries in $n$, collecting
+$\Psi = (\hat\Psi_1,\dots,\hat\Psi_{N_n})^T$ gives a $2N_n\times 2N_n$ BdG matrix
+at each $k$:
+\begin{equation}
+\mathcal{H}_{\text{BdG}}(k) =
+\begin{pmatrix}
+H_n & T^\dagger & & \\
+T & H_n & T^\dagger & \\
+ & \ddots & \ddots & \ddots \\
+ & & T & H_n
+\end{pmatrix}.
+\end{equation}
+Diagonalizing $\mathcal{H}_{\text{BdG}}(k)$ yields the ribbon band structure,
+including chiral edge modes in the topological phase.
+
+We have shown that 
+\begin{itemize}
+  \item The Fourier transform along the periodic direction $m$ turns $m$-hopping
+        into $-2t\cos k$ and $m$-pairing into $-i\Delta\sin k$ (odd in $k$,
+        after antisymmetrization).
+  \item The transverse ($n$) hopping and pairing $i\Delta$ survive as
+        inter-layer couplings, collected in the $2\times2$ matrix $T$.
+and the result is a block-tridiagonal BdG Hamiltonian, ready for numerical
+        diagonalization of a finite-width ribbon.
+
+\end{itemize}
+
+\section{Appendix}
+
+\subsection{Detailed Derivation of the Superconducting Ribbon}
+\label{subsec:ribbon-derivation}
+
+
+A superconductor is considered a p-wave because the orbital part of its Cooper-pair wavefunction has a p-wave symmetry. The order parameter is odd under exchange of the electron spins. The relation for the order parameter holds 
+\begin{equation}
+\Delta(-K) = \Delta(k)
+\end{equation}
+
+An interesting case is when the two p-wave components combine with a relative complex phase: 
+
+\begin{equation}
+    \Delta(\mathbf{k}) = \Delta_0 (k_x \pm i k_y)
+\end{equation}
+
+
+We consider a spinless $p_x + i p_y$ superconductor on a 2D square lattice in a
+ribbon geometry: periodic along $m$ (with $N_m$ sites) and finite along the
+transverse direction, labelled by site index $n$. A partial Fourier transform
+along $m$ turns the problem into a family of 1D chains, one per momentum $k$, coupled from layer to layer in $n$ see figure \ref{fig:ribbon}. The result is a block-tridiagonal
+Bogoliubov--de Gennes (BdG) Hamiltonian.
+\subsection{Phase Winding}
+
+Phase winding describes the accumulated change in the phase
+of the superconducting order parameter along a closed path
+in momentum space.
+
+Choosing $\Delta_0$ to be real and positive, the phase is
+
+\begin{equation}
+    \phi_{\pm}(\mathbf{k})=\pm\theta.
+\end{equation}
+
+For a counterclockwise traversal of the Fermi surface,
+
+\begin{equation}
+    \theta:0\rightarrow 2\pi,
+\end{equation}
+
+the accumulated phase change is
+
+\begin{equation}
+    \delta\phi_{\pm}=\pm 2\pi.
+\end{equation}
+
+The winding number is defined as
+
+\begin{equation}
+    W=\frac{1}{2\pi}
+    \oint_C
+    \nabla_{\mathbf{k}}\phi(\mathbf{k})
+    \cdot d\mathbf{k}.
+\end{equation}
+
+Therefore,
+
+\begin{equation}
+    \boxed{
+    W=
+    \begin{cases}
+        +1, & p_x+ip_y,\\
+        -1, & p_x-ip_y.
+    \end{cases}
+    }
+\end{equation}
+
+The opposite winding numbers indicate that the complex
+superconducting order parameters rotate in opposite
+directions in the complex plane, even when the momentum-space
+path is traversed in the same direction.
+
+\subsection{Comparison of Pairing Symmetries}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Classification of superconducting pairing
+    symmetries on a circular Fermi surface.}
+    \begin{tabular}{lccc}
+        \hline
+        Pairing & Angular momentum & Order parameter & $W$\\
+        \hline
+        $s$-wave & 0 & $\Delta_0$ & 0\\
+        Chiral $p$-wave & 1 & $\Delta_0e^{\pm i\theta}$ & $\pm1$\\
+        Chiral $d$-wave & 2 & $\Delta_0e^{\pm2i\theta}$ & $\pm2$\\
+        Chiral $f$-wave & 3 & $\Delta_0e^{\pm3i\theta}$ & $\pm3$\\
+        \hline
+    \end{tabular}
+\end{table}
+
+
+\begin{thebibliography}{99}
+\bibitem{ReadGreen2000}
+N.~Read and D.~Green,
+Paired states of fermions in two dimensions with breaking of parity and
+time-reversal symmetries and the fractional quantum Hall effect,
+Phys.\ Rev.\ B \textbf{61}, 10267 (2000). \doi{10.1103/PhysRevB.61.10267}
+ 
+ 
+\bibitem{Volovik1999}
+G.~E.~Volovik,
+Fermion zero modes on vortices in chiral superconductors,
+JETP Lett.\ \textbf{70}, 609 (1999). \doi{10.1134/1.568223}
+
+ 
+\bibitem{StoneRoy2004}
+M.~Stone and R.~Roy,
+Edge modes, edge currents, and gauge invariance in $p_x+ip_y$ superfluids
+and superconductors,
+Phys.\ Rev.\ B \textbf{69}, 184511 (2004). \doi{10.1103/PhysRevB.69.184511}
+ 
+\bibitem{Schnyder2008}
+A.~P.~Schnyder, S.~Ryu, A.~Furusaki, and A.~W.~W.~Ludwig,
+Classification of topological insulators and superconductors in three
+spatial dimensions,
+Phys.\ Rev.\ B \textbf{78}, 195125 (2008). \doi{10.1103/PhysRevB.78.195125}
+ 
+\bibitem{Kitaev2009}
+A.~Kitaev,
+Periodic table for topological insulators and superconductors,
+AIP Conf.\ Proc.\ \textbf{1134}, 22 (2009). \doi{10.1063/1.3149495}
+ 
+\bibitem{QiZhang2011}
+X.-L.~Qi and S.-C.~Zhang,
+Topological insulators and superconductors,
+Rev.\ Mod.\ Phys.\ \textbf{83}, 1057 (2011). \doi{10.1103/RevModPhys.83.1057}
+ 
+ 
+\bibitem{Leijnse2012}
+M.~Leijnse and K.~Flensberg,
+Introduction to topological superconductivity and Majorana fermions,
+Semicond.\ Sci.\ Technol.\ \textbf{27}, 124003 (2012). \doi{10.1088/0268-1242/27/12/124003}
+ 
+\bibitem{SatoAndo2017}
+M.~Sato and Y.~Ando,
+Topological superconductors: a review,
+Rep.\ Prog.\ Phys.\ \textbf{80}, 076501 (2017). \doi{10.1088/1361-6633/aa6ac7}
+ 
+\bibitem{BernevigHughes2013}
+B.~A.~Bernevig and T.~L.~Hughes,
+\emph{Topological Insulators and Topological Superconductors}
+(Princeton University Press, 2013). \doi{10.1515/9781400846733}
+ 
+\bibitem{Asboth2016}
+J.~K.~Asb\'oth, L.~Oroszl\'any, and A.~P\'alyi,
+\emph{A Short Course on Topological Insulators},
+Lecture Notes in Physics \textbf{919} (Springer, 2016). \doi{10.1007/978-3-319-25607-8}
+
+ 
+\bibitem{Wimmer2010}
+M.~Wimmer, A.~R.~Akhmerov, M.~V.~Medvedyeva, J.~Tworzyd{\l}o, and C.~W.~J.~Beenakker,
+Majorana bound states without vortices in topological superconductors with
+electrostatic defects,
+Phys.\ Rev.\ Lett.\ \textbf{105}, 046803 (2010). \doi{10.1103/PhysRevLett.105.046803}
+ 
+\bibitem{Kwant2014}
+C.~W.~Groth, M.~Wimmer, A.~R.~Akhmerov, and X.~Waintal,
+Kwant: a software package for quantum transport,
+New J.\ Phys.\ \textbf{16}, 063065 (2014). \doi{10.1088/1367-2630/16/6/063065}
+ 
+\bibitem{MackenzieMaeno2003}
+A.~P.~Mackenzie and Y.~Maeno,
+The superconductivity of Sr$_2$RuO$_4$ and the physics of spin-triplet pairing,
+Rev.\ Mod.\ Phys.\ \textbf{75}, 657 (2003). \doi{10.1103/RevModPhys.75.657}
+ 
+\bibitem{FuKane2008}
+L.~Fu and C.~L.~Kane,
+Superconducting proximity effect and Majorana fermions at the surface of a
+topological insulator,
+Phys.\ Rev.\ Lett.\ \textbf{100}, 096407 (2008). \doi{10.1103/PhysRevLett.100.096407}
+ 
+\bibitem{Sau2010}
+J.~D.~Sau, R.~M.~Lutchyn, S.~Tewari, and S.~Das~Sarma,
+Generic new platform for topological quantum computation using
+semiconductor heterostructures,
+Phys.\ Rev.\ Lett.\ \textbf{104}, 040502 (2010). \doi{10.1103/PhysRevLett.104.040502}
+\end{thebibliography}
+ 
+\end{document}
