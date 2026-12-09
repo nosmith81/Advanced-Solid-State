@@ -213,14 +213,15 @@ def save_figure(fig: plt.Figure, out_stem: Path) -> None:
     plt.close(fig)
 
 
-def plot_bandstructure_single(
+def _scatter_bandstructure(
+    ax: plt.Axes,
     k_vals: np.ndarray,
     evals: np.ndarray,
     mean_n: np.ndarray,
     title: str,
-    out_stem: Path,
-) -> None:
-    """Plot a single standalone bandstructure colored by transverse position n."""
+    show_ylabel: bool = True,
+):
+    """Draw a single bandstructure scatter panel colored by transverse position n."""
     k_grid = np.broadcast_to((k_vals / np.pi)[:, None], evals.shape).ravel()
     e_flat = evals.ravel()
     n_flat = mean_n.ravel()
@@ -228,7 +229,6 @@ def plot_bandstructure_single(
     # Sort ascending by distance from center so vivid Blue/Red edge modes render on top
     draw_order = np.argsort(np.abs(n_flat - N_MID))
 
-    fig, ax = plt.subplots(figsize=(6.2, 4.8), constrained_layout=True)
     sc = ax.scatter(
         k_grid[draw_order],
         e_flat[draw_order],
@@ -245,11 +245,79 @@ def plot_bandstructure_single(
     ax.set_xlim(-1.0, 1.0)
     ax.set_ylim(-2.2, 2.2)
     ax.set_xlabel(r"$k_m / \pi$")
-    ax.set_ylabel(r"Energy $E(k_m)$")
+    if show_ylabel:
+        ax.set_ylabel(r"Energy $E(k_m)$")
     ax.set_title(title, pad=10)
     ax.grid(True, alpha=0.22)
+    return sc
+
+
+def plot_bandstructure_single(
+    k_vals: np.ndarray,
+    evals: np.ndarray,
+    mean_n: np.ndarray,
+    title: str,
+    out_stem: Path,
+) -> None:
+    """Plot a single standalone bandstructure colored by transverse position n."""
+    fig, ax = plt.subplots(figsize=(6.2, 4.8), constrained_layout=True)
+    sc = _scatter_bandstructure(ax, k_vals, evals, mean_n, title=title, show_ylabel=True)
 
     cbar = fig.colorbar(sc, ax=ax, pad=0.03, aspect=26)
+    cbar.set_label(r"$n$")
+    cbar.set_ticks([40, 60, 80, 100, 120])
+
+    save_figure(fig, out_stem)
+
+
+def add_panel_labels(axes, labels: tuple[str, ...] | list[str]) -> None:
+    """Place bold parenthesized panel labels like (a), (b), ... inside top-left corners."""
+    for ax, label in zip(axes, labels):
+        ax.annotate(
+            label,
+            xy=(0.0, 1.0),
+            xycoords="axes fraction",
+            xytext=(6, -6),
+            textcoords="offset points",
+            ha="left",
+            va="top",
+            fontsize=12.5,
+            fontweight="bold",
+            bbox=dict(
+                boxstyle="round,pad=0.18",
+                facecolor="white",
+                edgecolor="none",
+                alpha=0.85,
+            ),
+            zorder=10,
+        )
+
+
+def plot_bandstructure_mu_combined(
+    k_vals: np.ndarray,
+    panels: list[tuple[np.ndarray, np.ndarray, str]],
+    out_stem: Path,
+) -> None:
+    """Plot a 3-panel row of bandstructures in order of increasing chemical potential."""
+    fig, axes = plt.subplots(1, len(panels), figsize=(15.5, 4.8), sharey=True, constrained_layout=True)
+    if len(panels) == 1:
+        axes = [axes]
+
+    sc = None
+    for idx, (ax, (evals, mean_n, title)) in enumerate(zip(axes, panels)):
+        sc = _scatter_bandstructure(
+            ax,
+            k_vals,
+            evals,
+            mean_n,
+            title=title,
+            show_ylabel=(idx == 0),
+        )
+        ax.set_xticks([-1.0, -0.5, 0.0, 0.5, 1.0])
+
+    add_panel_labels(axes, [f"({chr(ord('a') + i)})" for i in range(len(panels))])
+
+    cbar = fig.colorbar(sc, ax=axes, pad=0.02, aspect=28)
     cbar.set_label(r"$n$")
     cbar.set_ticks([40, 60, 80, 100, 120])
 
@@ -402,6 +470,8 @@ def plot_eigenspectrum_vs_mu(out_stem: Path) -> None:
     ax_delta.set_xlabel(r"Chemical Potential $\mu$")
     ax_delta.set_ylabel("Landau Order\n" + r"Param. $|\Delta|$")
     ax_delta.grid(True, alpha=0.22)
+
+    add_panel_labels((ax_zoom, ax_chern, ax_delta), ("(a)", "(b)", "(c)"))
 
     save_figure(fig, out_stem)
 
@@ -608,13 +678,15 @@ def raw_bdg_excited_density(
     return e1, site_weights(v[:, exc_idx[0]]) + site_weights(v[:, exc_idx[1]])
 
 
-def plot_transverse_bdg_density_single(
+def _draw_bdg_density_panel(
+    ax_mu: plt.Axes,
+    ax_psi: plt.Axes,
     mu_0: float,
     title: str,
-    out_stem: Path,
-    y_max: float = 0.45,
+    y_max: float,
+    show_ylabel: bool = True,
 ) -> None:
-    """Plot raw basis-invariant k_m=0 total BdG density synced with mu(n)."""
+    """Draw a synced mu(n) + k_m=0 total BdG density pair into (ax_mu, ax_psi)."""
     n_grid = np.arange(N_SITES, dtype=float)
     mu_arr = smooth_plateau_mu(mu_0)
     rho_bdg = raw_bdg_lowest_density(mu_arr)
@@ -626,15 +698,6 @@ def plot_transverse_bdg_density_single(
     assert inv_err < 1e-13, f"Unitary invariance check failed at mu_0={mu_0}: {inv_err}"
 
     crossings = find_mu_zero_crossings(mu_arr) if mu_0 > 0.0 else []
-
-    fig, (ax_mu, ax_psi) = plt.subplots(
-        2,
-        1,
-        figsize=(6.4, 5.2),
-        sharex=True,
-        gridspec_kw={"height_ratios": [1.0, 2.3]},
-        constrained_layout=True,
-    )
 
     ax_mu.plot(n_grid, mu_arr, color="#1F2937", lw=2.0)
     ax_mu.axhline(0.0, color="#6B7280", ls="--", lw=1.0)
@@ -648,7 +711,8 @@ def plot_transverse_bdg_density_single(
         alpha=0.18,
     )
     ax_mu.set_ylim(-4.2, 2.0)
-    ax_mu.set_ylabel(r"$\mu(n)$")
+    if show_ylabel:
+        ax_mu.set_ylabel(r"$\mu(n)$")
     ax_mu.set_title(title, pad=8)
     ax_mu.grid(True, alpha=0.22)
 
@@ -662,8 +726,58 @@ def plot_transverse_bdg_density_single(
     ax_psi.set_xlim(0, N_SITES - 1)
     ax_psi.set_ylim(-0.008, y_max)
     ax_psi.set_xlabel(r"Transverse Site $n$")
-    ax_psi.set_ylabel(r"$|\psi_1(n)|^2 + |\psi_2(n)|^2$")
+    if show_ylabel:
+        ax_psi.set_ylabel(r"$|\psi_1(n)|^2 + |\psi_2(n)|^2$")
     ax_psi.grid(True, alpha=0.22)
+
+
+def plot_transverse_bdg_density_single(
+    mu_0: float,
+    title: str,
+    out_stem: Path,
+    y_max: float = 0.45,
+) -> None:
+    """Plot raw basis-invariant k_m=0 total BdG density synced with mu(n)."""
+    fig, (ax_mu, ax_psi) = plt.subplots(
+        2,
+        1,
+        figsize=(6.4, 5.2),
+        sharex=True,
+        gridspec_kw={"height_ratios": [1.0, 2.3]},
+        constrained_layout=True,
+    )
+    _draw_bdg_density_panel(ax_mu, ax_psi, mu_0=mu_0, title=title, y_max=y_max, show_ylabel=True)
+    save_figure(fig, out_stem)
+
+
+def plot_transverse_bdg_density_combined(
+    cases: list[tuple[float, str]],
+    out_stem: Path,
+    y_max: float = 0.45,
+) -> None:
+    """Plot a 3-column row of synced mu(n) + BdG density panels ordered by increasing mu_0."""
+    fig, axes = plt.subplots(
+        2,
+        len(cases),
+        figsize=(16.0, 5.2),
+        sharex="col",
+        sharey="row",
+        gridspec_kw={"height_ratios": [1.0, 2.3]},
+        constrained_layout=True,
+    )
+    if len(cases) == 1:
+        axes = axes[:, None]
+
+    for idx, (mu_0, title) in enumerate(cases):
+        _draw_bdg_density_panel(
+            axes[0, idx],
+            axes[1, idx],
+            mu_0=mu_0,
+            title=title,
+            y_max=y_max,
+            show_ylabel=(idx == 0),
+        )
+        axes[1, idx].set_xticks([0, 40, 80, 120, 160])
 
     save_figure(fig, out_stem)
 
@@ -867,7 +981,7 @@ def plot_ribbon_schematic(out_stem: Path) -> None:
     ax_mu.axhline(n_right, color=RED, ls=":", lw=1.4, zorder=2)
     ax_mu.set_xlim(-1.8, 1.8)
     ax_mu.set_xlabel(r"$\mu(n)$")
-    ax_mu.set_title(r"$\mu(n)$", pad=10)
+    ax_mu.set_title(r"$\mu(n)$ ($\mu_0 = 1.5$)", pad=10)
     ax_mu.grid(True, alpha=0.22)
 
     # Panel 4: Local bulk BdG eigenspectrum E_bulk(k_m=0, k_n; mu(n)) vs n
@@ -899,6 +1013,8 @@ def plot_ribbon_schematic(out_stem: Path) -> None:
     ax_spec.set_xlabel(r"Energy $E$")
     ax_spec.set_title(r"Local BdG Spectrum ($k_m=0$)", pad=10)
     ax_spec.grid(True, alpha=0.22)
+
+    add_panel_labels((ax_rib, ax_psi, ax_mu, ax_spec), ("(a)", "(b)", "(c)", "(d)"))
 
     save_figure(fig, out_stem)
 
@@ -948,10 +1064,63 @@ def plot_ribbon_model_diagram(out_stem: Path) -> None:
     ax_mu.axhline(n_right, color=ZERO_BLACK, ls=":", lw=1.4, zorder=2)
     ax_mu.set_xlim(-1.8, 1.8)
     ax_mu.set_xlabel(r"$\mu(n)$")
-    ax_mu.set_title(r"$\mu(n)$", pad=10)
+    ax_mu.set_title(r"$\mu(n)$ ($\mu_0 = 1.5$)", pad=10)
     ax_mu.grid(True, alpha=0.22)
 
     save_figure(fig, out_stem)
+
+
+def generate_bandstructure_mu_plots(k_vals: np.ndarray) -> None:
+    """Generate standalone and combined 3-panel bandstructure_mu plots."""
+    mu_cases = [
+        (-1.0, r"$\mu_0 = -1.0$ (Trivial)", "bandstructure_mu_trivial"),
+        (0.0, r"$\mu_0 = 0.0$ (Transition)", "bandstructure_mu_transition"),
+        (1.5, r"$\mu_0 = 1.5$ (Topological)", "bandstructure_mu_topological"),
+    ]
+    combined_panels = []
+    for mu_0, title, fname in mu_cases:
+        mu_arr = smooth_plateau_mu(mu_0)
+        evals, mean_n = compute_bands_with_chiral_k0(k_vals, mu_arr, t=T_HOP, delta=DELTA_DEFAULT)
+        plot_bandstructure_single(
+            k_vals,
+            evals,
+            mean_n,
+            title=title,
+            out_stem=SCRIPT_DIR / "bandstructure_mu" / fname,
+        )
+        combined_panels.append((evals, mean_n, title))
+    plot_bandstructure_mu_combined(
+        k_vals,
+        combined_panels,
+        out_stem=SCRIPT_DIR / "bandstructure_mu" / "bandstructure_mu_combined",
+    )
+
+
+def generate_bdg_density_mu_plots(bdg_dir: Path) -> None:
+    """Generate standalone and combined 3-panel mu BdG density plots."""
+    max_bdg = 0.0
+    for mu_0 in (-1.0, 0.0, 1.5):
+        rho = raw_bdg_lowest_density(smooth_plateau_mu(mu_0))
+        max_bdg = max(max_bdg, float(np.max(rho)))
+    y_max_bdg = max(0.24, round(max_bdg * 1.15, 3))
+
+    bdg_cases = [
+        (-1.0, r"$\mu_0 = -1.0$ (Trivial BdG Density)", "bdg_density_mu_trivial"),
+        (0.0, r"$\mu_0 = 0.0$ (Transition BdG Density)", "bdg_density_mu_transition"),
+        (1.5, r"$\mu_0 = 1.5$ (Topological BdG Density)", "bdg_density_mu_topological"),
+    ]
+    for mu_0, title, fname in bdg_cases:
+        plot_transverse_bdg_density_single(
+            mu_0=mu_0,
+            title=title,
+            out_stem=bdg_dir / fname,
+            y_max=y_max_bdg,
+        )
+    plot_transverse_bdg_density_combined(
+        cases=[(mu_0, title) for mu_0, title, _ in bdg_cases],
+        out_stem=bdg_dir / "bdg_density_mu_combined",
+        y_max=y_max_bdg,
+    )
 
 
 def main() -> None:
@@ -965,6 +1134,21 @@ def main() -> None:
         "--only-eigenspectrum",
         action="store_true",
         help="Regenerate only the eigenspectrum/eigenspectrum_vs_mu_k0 figure.",
+    )
+    parser.add_argument(
+        "--only-bandstructure-mu",
+        action="store_true",
+        help="Regenerate only the bandstructure_mu figures (including combined 3-panel plot).",
+    )
+    parser.add_argument(
+        "--only-bdg-density-mu",
+        action="store_true",
+        help="Regenerate only the three bdg_density mu figures and their combined 3-panel plot.",
+    )
+    parser.add_argument(
+        "--only-ribbon-schematic",
+        action="store_true",
+        help="Regenerate only the ribbon_chiral_modes figure.",
     )
     args = parser.parse_args()
 
@@ -983,6 +1167,23 @@ def main() -> None:
     k0_idx = int(np.argmin(np.abs(k_vals)))
     assert k_vals[k0_idx] == 0.0
 
+    if args.only_bandstructure_mu:
+        generate_bandstructure_mu_plots(k_vals)
+        print(f"Updated bandstructure_mu figures (PNG + SVG) generated under {SCRIPT_DIR / 'bandstructure_mu'}")
+        return
+
+    if args.only_bdg_density_mu:
+        bdg_dir = SCRIPT_DIR / "transverse_modes" / "bdg_density"
+        generate_bdg_density_mu_plots(bdg_dir)
+        print(f"Updated bdg_density mu figures (PNG + SVG) generated under {bdg_dir}")
+        return
+
+    if args.only_ribbon_schematic:
+        out_stem = SCRIPT_DIR / "ribbon_schematic" / "ribbon_chiral_modes"
+        plot_ribbon_schematic(out_stem)
+        print(f"Updated ribbon_chiral_modes figure (PNG + SVG) generated under {out_stem.parent}")
+        return
+
     # Verify adiabatic smoothness and exact k_m = 0 behavior at showcase values
     mu_15 = smooth_plateau_mu(1.5)
     max_slope = float(np.max(np.abs(np.diff(mu_15))))
@@ -998,21 +1199,7 @@ def main() -> None:
 
     if not args.only_transverse:
         # 1. Bandstructure vs mu_0 (trivial, transition at mu_0 = 0.0, topological)
-        mu_cases = [
-            (-1.0, r"$\mu_0 = -1.0$ (Trivial)", "bandstructure_mu_trivial"),
-            (0.0, r"$\mu_0 = 0.0$ (Transition)", "bandstructure_mu_transition"),
-            (1.5, r"$\mu_0 = 1.5$ (Topological)", "bandstructure_mu_topological"),
-        ]
-        for mu_0, title, fname in mu_cases:
-            mu_arr = smooth_plateau_mu(mu_0)
-            evals, mean_n = compute_bands_with_chiral_k0(k_vals, mu_arr, t=T_HOP, delta=DELTA_DEFAULT)
-            plot_bandstructure_single(
-                k_vals,
-                evals,
-                mean_n,
-                title=title,
-                out_stem=SCRIPT_DIR / "bandstructure_mu" / fname,
-            )
+        generate_bandstructure_mu_plots(k_vals)
 
         # 2a. Bandstructure vs Delta at topological mu_0 = 1.5
         for delta_val, fname in [
@@ -1080,23 +1267,7 @@ def main() -> None:
 
     # 4b. Basis-invariant total BdG density at k_m = 0
     bdg_dir = SCRIPT_DIR / "transverse_modes" / "bdg_density"
-    max_bdg = 0.0
-    for mu_0 in (-1.0, 0.0, 1.5):
-        rho = raw_bdg_lowest_density(smooth_plateau_mu(mu_0))
-        max_bdg = max(max_bdg, float(np.max(rho)))
-    y_max_bdg = max(0.24, round(max_bdg * 1.15, 3))
-
-    for mu_0, title, fname in [
-        (-1.0, r"$\mu_0 = -1.0$ (Trivial BdG Density)", "bdg_density_mu_trivial"),
-        (0.0, r"$\mu_0 = 0.0$ (Transition BdG Density)", "bdg_density_mu_transition"),
-        (1.5, r"$\mu_0 = 1.5$ (Topological BdG Density)", "bdg_density_mu_topological"),
-    ]:
-        plot_transverse_bdg_density_single(
-            mu_0=mu_0,
-            title=title,
-            out_stem=bdg_dir / fname,
-            y_max=y_max_bdg,
-        )
+    generate_bdg_density_mu_plots(bdg_dir)
 
     e1_bdg = plot_transverse_bdg_density_excited(
         mu_0=1.5,
